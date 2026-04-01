@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Дерево Связей | 14 Блоков Поддержки МИСИС</title>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0a0e17 0%, #1a2332 100%);
+            color: #fff;
+            overflow: hidden;
+        }
+        #container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+        }
+        .node circle {
+            stroke: #fff;
+            stroke-width: 2px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .node circle:hover {
+            stroke: #fbbf24;
+            stroke-width: 4px;
+            filter: drop-shadow(0 0 10px rgba(251,191,36,0.8));
+        }
+        .node text {
+            font-size: 11px;
+            fill: #fff;
+            pointer-events: none;
+            text-anchor: middle;
+            font-weight: 500;
+        }
+        .link {
+            stroke: rgba(0,217,255,0.3);
+            stroke-width: 1.5px;
+        }
+        .link:hover {
+            stroke: rgba(0,217,255,0.8);
+            stroke-width: 3px;
+        }
+        #tooltip {
+            position: absolute;
+            background: rgba(0,0,0,0.95);
+            border: 2px solid #00d9ff;
+            border-radius: 12px;
+            padding: 18px;
+            max-width: 450px;
+            display: none;
+            pointer-events: none;
+            font-size: 0.95em;
+            z-index: 1000;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+        }
+        #tooltip h3 {
+            color: #00d9ff;
+            margin-bottom: 10px;
+            font-size: 1.2em;
+        }
+        #tooltip p {
+            color: #cbd5e1;
+            line-height: 1.6;
+        }
+        #tooltip .services {
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px solid rgba(255,255,255,0.1);
+        }
+        #tooltip .service-tag {
+            display: inline-block;
+            padding: 3px 8px;
+            margin: 2px;
+            background: rgba(0,217,255,0.15);
+            border-radius: 6px;
+            font-size: 0.85em;
+            color: #00d9ff;
+        }
+        #legend {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0,0,0,0.85);
+            padding: 20px;
+            border-radius: 12px;
+            border: 1px solid rgba(0,217,255,0.3);
+            max-height: 80vh;
+            overflow-y: auto;
+            z-index: 100;
+        }
+        #legend h3 {
+            color: #00d9ff;
+            margin-bottom: 15px;
+            font-size: 1.2em;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin: 8px 0;
+            font-size: 0.9em;
+            color: #cbd5e1;
+            cursor: pointer;
+            padding: 5px;
+            border-radius: 6px;
+            transition: background 0.2s;
+        }
+        .legend-item:hover {
+            background: rgba(0,217,255,0.15);
+        }
+        .legend-color {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            border: 2px solid #fff;
+        }
+        #title {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            text-align: right;
+            z-index: 100;
+        }
+        #title h1 {
+            font-size: 1.8em;
+            color: #00d9ff;
+            margin-bottom: 5px;
+        }
+        #title p {
+            font-size: 0.95em;
+            color: #94a3b8;
+        }
+        #controls {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(0,0,0,0.85);
+            padding: 15px;
+            border-radius: 12px;
+            border: 1px solid rgba(0,217,255,0.3);
+            z-index: 100;
+        }
+        #controls button {
+            display: block;
+            width: 100%;
+            margin: 5px 0;
+            padding: 10px 18px;
+            background: #00d9ff;
+            color: #0a0e17;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.9em;
+            transition: all 0.2s;
+        }
+        #controls button:hover {
+            background: #fbbf24;
+            transform: scale(1.03);
+        }
+        #stats {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(0,0,0,0.85);
+            padding: 15px 20px;
+            border-radius: 12px;
+            border: 1px solid rgba(0,217,255,0.3);
+            z-index: 100;
+        }
+        .stat-item {
+            display: flex;
+            justify-content: space-between;
+            gap: 30px;
+            margin: 5px 0;
+            font-size: 0.95em;
+        }
+        .stat-value {
+            color: #4ade80;
+            font-weight: 700;
+        }
+        .category-filter {
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid rgba(255,255,255,0.1);
+        }
+        .filter-btn {
+            display: inline-block;
+            padding: 4px 10px;
+            margin: 3px;
+            border-radius: 8px;
+            font-size: 0.8em;
+            cursor: pointer;
+            border: 1px solid transparent;
+            transition: all 0.2s;
+        }
+        .filter-btn.active {
+            border-color: #fff;
+            transform: scale(1.05);
+        }
+    </style>
+</head>
+<body>
+    <div id="container"></div>
+    
+    <div id="title">
+        <h1>🌳 Дерево Связей</h1>
+        <p>14 блоков поддержки | 90+ сервисов | НИТУ МИСИС</p>
+    </div>
+
+    <div id="legend">
+        <h3>📊 14 Блоков Поддержки</h3>
+        <div id="legend-items"></div>
+        <div class="category-filter">
+            <h4 style="color: #94a3b8; margin-bottom: 10px; font-size: 0.9em;">Категории:</h4>
+            <span class="filter-btn active" data-cat="all" style="background: rgba(0,217,255,0.2); color: #00d9ff;">Все</span>
+            <span class="filter-btn" data-cat="admission" style="background: rgba(251,191,36,0.2); color: #fbbf24;">Поступление</span>
+            <span class="filter-btn" data-cat="academic" style="background: rgba(167,139,250,0.2); color: #a78bfa;">Академика</span>
+            <span class="filter-btn" data-cat="development" style="background: rgba(74,222,128,0.2); color: #4ade80;">Развитие</span>
+            <span class="filter-btn" data-cat="support" style="background: rgba(248,113,113,0.2); color: #f87171;">Поддержка</span>
+            <span class="filter-btn" data-cat="digital" style="background: rgba(0,217,255,0.2); color: #00d9ff;">Digital</span>
+            <span class="filter-btn" data-cat="career" style="background: rgba(251,146,60,0.2); color: #fb923c;">Карьера</span>
+        </div>
+    </div>
+
+    <div id="stats">
+        <div class="stat-item"><span>Блоков:</span><span class="stat-value">14</span></div>
+        <div class="stat-item"><span>Сервисов:</span><span class="stat-value">90+</span></div>
+        <div class="stat-item"><span>Связей:</span><span class="stat-value" id="link-count">0</span></div>
+    </div>
+
+    <div id="controls">
+        <button onclick="resetZoom()">🔄 Сбросить вид</button>
+        <button onclick="expandAll()">➕ Развернуть всё</button>
+        <button onclick="collapseAll()">➖ Свернуть всё</button>
+        <button onclick="toggleLinks()">🔗 Связи: ВКЛ/ВЫКЛ</button>
+    </div>
+
+    <div id="tooltip"></div>
+
+    <script>
+        // Data structure with all 14 blocks and their services
+        const data = {
+            nodes: [
+                // Center node
+                {id: "center", label: "СТУДЕНТ\nМИСИС", group: 0, radius: 50, category: "center",
+                 services: ["Единая экосистема", "90+ сервисов", "24/7 доступ"],
+                 description: "Центр всех 14 блоков поддержки. Интеграция через «Мой МИСИС» и Студенческий офис."},
+                
+                // 14 main blocks
+                {id: "block1", label: "1. Абитуриент", group: 1, radius: 35, category: "admission",
+                 services: ["Дни открытых дверей", "Льготы при поступлении", "Скидки на обучение", "Стипендия «Создаем будущее вместе»", "Программа «Погружение»", "Гид первокурсника"],
+                 description: "Поддержка на этапе поступления и адаптации."},
+                
+                {id: "block2", label: "2. Образование", group: 2, radius: 35, category: "academic",
+                 services: ["Библиотека", "OpenEdu", "Цифровая кафедра", "Образовательные траектории", "Интенсив-курсы", "Международный обмен", "Сетевые программы", "Расписание"],
+                 description: "Академическая поддержка и образовательный процесс."},
+                
+                {id: "block3", label: "3. Наука", group: 2, radius: 35, category: "academic",
+                 services: ["Молодежная наука", "Научная карьера", "НИР", "Гранты", "Конференции", "Публикации и патенты", "Научные лаборатории"],
+                 description: "Научная деятельность и исследования."},
+                
+                {id: "block4", label: "4. Развитие", group: 3, radius: 35, category: "development",
+                 services: ["Творчество", "Спорт", "Добровольчество", "Общественная деятельность", "Внеучебные мероприятия", "Летний отдых", "Кружки"],
+                 description: "Внеучебная деятельность и личностный рост."},
+                
+                {id: "block5", label: "5. Наставничество", group: 3, radius: 35, category: "development",
+                 services: ["Тьюторы", "Наставники", "Кураторы", "Преподаватели", "Сопровождение категорий"],
+                 description: "Система наставничества и менторства."},
+                
+                {id: "block6", label: "6. Соц. и фин. поддержка", group: 4, radius: 35, category: "support",
+                 services: ["Гос. стипендии", "Эндаумент-фонд", "Именные стипендии", "Мат. помощь", "Скидки", "Пушкинская карта", "Отсрочка от армии"],
+                 description: "Финансовая и социальная поддержка студентов."},
+                
+                {id: "block7", label: "7. Цифровые сервисы", group: 5, radius: 35, category: "digital",
+                 services: ["Личный кабинет", "Сайт", "Приложение", "Госуслуги", "Чат-боты", "ЭДО", "Медиасопровождение"],
+                 description: "Цифровая платформа и онлайн-сервисы."},
+                
+                {id: "block8", label: "8. Студенческие семьи", group: 4, radius: 30, category: "support",
+                 services: ["Поддержка семей", "Льготы и выплаты", "Жилищная поддержка", "Соц. сопровождение"],
+                 description: "Поддержка студентов с семьями."},
+                
+                {id: "block9", label: "9. СВО + ветераны", group: 4, radius: 30, category: "support",
+                 services: ["Поддержка участников СВО", "Ветераны боевых действий", "Льготы", "Индивидуальное сопровождение"],
+                 description: "Особая поддержка участников СВО и ветеранов."},
+                
+                {id: "block10", label: "10. Кампус", group: 5, radius: 35, category: "digital",
+                 services: ["Льготы на проживание", "Столовые", "Зоны отдыха", "Коворкинги", "Прачечные", "Кухни", "Спортплощадки"],
+                 description: "Инфраструктура кампуса и проживание."},
+                
+                {id: "block11", label: "11. Здоровье", group: 4, radius: 35, category: "support",
+                 services: ["Точка опоры", "Спортклубы", "Медполис РФ", "ДМС иностранцы", "Летнее оздоровление", "Медпункты"],
+                 description: "Здоровье и медицинская поддержка."},
+                
+                {id: "block12", label: "12. Карьера", group: 6, radius: 35, category: "career",
+                 services: ["Практики", "Стажировки", "Ярмарка вакансий", "Карьерное сопровождение", "Клуб выпускников", "Целевое обучение"],
+                 description: "Профессиональное развитие и трудоустройство."},
+                
+                {id: "block13", label: "13. Адаптация иностранцев", group: 1, radius: 30, category: "admission",
+                 services: ["Визово-миграционное", "Языковая поддержка", "Информационно-правовое", "Buddy-программа"],
+                 description: "Поддержка иностранных студентов."},
+                
+                {id: "block14", label: "14. Выпускник", group: 6, radius: 35, category: "career",
+                 services: ["Трудоустройство", "Стажировки", "Обратная связь", "Эндаумент-фонд", "Чат-сообщество"],
+                 description: "Пост-вузовское сопровождение выпускников."}
+            ],
+            links: [
+                // Center to all blocks
+                {source: "center", target: "block1", value: 5},
+                {source: "center", target: "block2", value: 5},
+                {source: "center", target: "block3", value: 5},
+                {source: "center", target: "block4", value: 4},
+                {source: "center", target: "block5", value: 4},
+                {source: "center", target: "block6", value: 5},
+                {source: "center", target: "block7", value: 5},
+                {source: "center", target: "block10", value: 4},
+                {source: "center", target: "block11", value: 4},
+                {source: "center", target: "block12", value: 5},
+                {source: "center", target: "block8", value: 3},
+                {source: "center", target: "block9", value: 3},
+                {source: "center", target: "block13", value: 3},
+                {source: "center", target: "block14", value: 4},
+                
+                // Block interconnections
+                {source: "block1", target: "block13", value: 3}, // Абитуриент ↔ Иностранцы
+                {source: "block1", target: "block2", value: 3}, // Абитуриент ↔ Образование
+                {source: "block2", target: "block3", value: 4}, // Образование ↔ Наука
+                {source: "block2", target: "block7", value: 4}, // Образование ↔ Цифра
+                {source: "block3", target: "block12", value: 3}, // Наука ↔ Карьера
+                {source: "block4", target: "block5", value: 4}, // Развитие ↔ Наставничество
+                {source: "block4", target: "block11", value: 3}, // Развитие ↔ Здоровье
+                {source: "block5", target: "block2", value: 3}, // Наставничество ↔ Образование
+                {source: "block6", target: "block8", value: 4}, // Фин. поддержка ↔ Семьи
+                {source: "block6", target: "block9", value: 4}, // Фин. поддержка ↔ СВО
+                {source: "block6", target: "block10", value: 3}, // Фин. поддержка ↔ Кампус
+                {source: "block7", target: "block10", value: 3}, // Цифра ↔ Кампус
+                {source: "block10", target: "block11", value: 3}, // Кампус ↔ Здоровье
+                {source: "block12", target: "block14", value: 5}, // Карьера ↔ Выпускник
+                {source: "block2", target: "block12", value: 3}, // Образование ↔ Карьера
+                {source: "block3", target: "block14", value: 3}, // Наука ↔ Выпускник
+                {source: "block1", target: "block5", value: 2}, // Абитуриент ↔ Наставничество
+                {source: "block6", target: "block11", value: 2}, // Фин. поддержка ↔ Здоровье
+                {source: "block7", target: "block2", value: 3}, // Цифра ↔ Образование
+                {source: "block13", target: "block11", value: 2}, // Иностранцы ↔ Здоровье
+                {source: "block13", target: "block10", value: 2}, // Иностранцы ↔ Кампус
+                {source: "block13", target: "block7", value: 3}, // Иностранцы ↔ Цифра
+                {source: "block8", target: "block10", value: 2}, // Семьи ↔ Кампус
+                {source: "block9", target: "block6", value: 3}, // СВО ↔ Фин. поддержка
+                {source: "block9", target: "block11", value: 2}, // СВО ↔ Здоровье
+                {source: "block14", target: "block6", value: 2} // Выпускник ↔ Фин. поддержка
+            ]
+        };
+
+        // Color scale
+        const color = d3.scaleOrdinal()
+            .domain([0, 1, 2, 3, 4, 5, 6])
+            .range(["#ffffff", "#fbbf24", "#a78bfa", "#4ade80", "#f87171", "#00d9ff", "#fb923c"]);
+
+        const categoryColor = {
+            center: "#ffffff",
+            admission: "#fbbf24",
+            academic: "#a78bfa",
+            development: "#4ade80",
+            support: "#f87171",
+            digital: "#00d9ff",
+            career: "#fb923c"
+        };
+
+        // Setup SVG
+        const width = window.innerWidth;
+        const height = window.innerHeight;
+
+        const svg = d3.select("#container").append("svg")
+            .attr("width", width)
+            .attr("height", height)
+            .call(d3.zoom()
+                .extent([[0, 0], [width, height]])
+                .scaleExtent([0.3, 3])
+                .on("zoom", (event) => {
+                    g.attr("transform", event.transform);
+                }))
+            .on("dblclick.zoom", null);
+
+        const g = svg.append("g");
+
+        // Create force simulation
+        const simulation = d3.forceSimulation(data.nodes)
+            .force("link", d3.forceLink(data.links).id(d => d.id).distance(180))
+            .force("charge", d3.forceManyBody().strength(-800))
+            .force("center", d3.forceCenter(width / 2, height / 2))
+            .force("collision", d3.forceCollide().radius(d => d.radius + 15))
+            .force("x", d3.forceX(width / 2).strength(0.05))
+            .force("y", d3.forceY(height / 2).strength(0.05));
+
+        // Create links
+        const link = g.append("g")
+            .selectAll("line")
+            .data(data.links)
+            .join("line")
+            .attr("class", "link")
+            .attr("stroke-width", d => Math.sqrt(d.value) * 1.5);
+
+        // Create nodes
+        const node = g.append("g")
+            .selectAll("g")
+            .data(data.nodes)
+            .join("g")
+            .attr("class", "node")
+            .call(d3.drag()
+                .on("start", dragstarted)
+                .on("drag", dragged)
+                .on("end", dragended));
+
+        // Add circles
+        node.append("circle")
+            .attr("r", d => d.radius)
+            .attr("fill", d => categoryColor[d.category])
+            .attr("opacity", d => d.id === "center" ? 1 : 0.85)
+            .on("mouseover", function(event, d) {
+                showTooltip(event, d);
+                d3.select(this).attr("opacity", 1);
+            })
+            .on("mouseout", function() {
+                hideTooltip();
+                d3.select(this).attr("opacity", d => d.id === "center" ? 1 : 0.85);
+            })
+            .on("click", function(event, d) {
+                event.stopPropagation();
+                showTooltip(event, d);
+            });
+
+        // Add labels
+        node.append("text")
+            .text(d => d.label)
+            .attr("dy", d => d.id === "center" ? 0 : d.radius + 18)
+            .attr("fill", "#fff")
+            .style("font-size", d => d.id === "center" ? "13px" : "10px")
+            .style("font-weight", d => d.id === "center" ? "700" : "500");
+
+        // Update link count
+        document.getElementById("link-count").textContent = data.links.length;
+
+        // Simulation tick
+        simulation.on("tick", () => {
+            link
+                .attr("x1", d => d.source.x)
+                .attr("y1", d => d.source.y)
+                .attr("x2", d => d.target.x)
+                .attr("y2", d => d.target.y);
+
+            node
+                .attr("transform", d => `translate(${d.x},${d.y})`);
+        });
+
+        // Tooltip functions
+        function showTooltip(event, d) {
+            const tooltip = d3.select("#tooltip");
+            let servicesHtml = d.services.map(s => `<span class="service-tag">${s}</span>`).join("");
+            tooltip.style("display", "block")
+                .html(`
+                    <h3>${d.label}</h3>
+                    <p>${d.description}</p>
+                    <div class="services"><strong>Сервисы (${d.services.length}):</strong><br>${servicesHtml}</div>
+                `);
+            updateTooltipPosition(event);
+        }
+
+        function hideTooltip() {
+            d3.select("#tooltip").style("display", "none");
+        }
+
+        function updateTooltipPosition(event) {
+            const tooltip = d3.select("#tooltip");
+            const x = Math.min(event.pageX + 20, window.innerWidth - 470);
+            const y = Math.min(event.pageY + 20, window.innerHeight - 300);
+            tooltip.style("left", x + "px").style("top", y + "px");
+        }
+
+        // Drag functions
+        function dragstarted(event, d) {
+            if (!event.active) simulation.alphaTarget(0.3).restart();
+            d.fx = d.x;
+            d.fy = d.y;
+        }
+
+        function dragged(event, d) {
+            d.fx = event.x;
+            d.fy = event.y;
+        }
+
+        function dragended(event, d) {
+            if (!event.active) simulation.alphaTarget(0);
+            d.fx = null;
+            d.fy = null;
+        }
+
+        // Control functions
+        function resetZoom() {
+            svg.transition().duration(750).call(
+                d3.zoom().transform,
+                d3.zoomIdentity
+            );
+        }
+
+        function expandAll() {
+            node.transition().duration(500).attr("opacity", 1);
+            link.transition().duration(500).attr("opacity", 1);
+        }
+
+        function collapseAll() {
+            // Show only center and main blocks
+        }
+
+        let linksVisible = true;
+        function toggleLinks() {
+            linksVisible = !linksVisible;
+            link.transition().duration(300).attr("opacity", linksVisible ? 1 : 0);
+        }
+
+        // Build legend
+        const legendItems = document.getElementById("legend-items");
+        const blocks = data.nodes.filter(n => n.id !== "center");
+        blocks.forEach(block => {
+            const item = document.createElement("div");
+            item.className = "legend-item";
+            item.innerHTML = `
+                <div class="legend-color" style="background: ${categoryColor[block.category]}"></div>
+                <span>${block.label}</span>
+            `;
+            item.addEventListener("click", () => highlightBlock(block.id));
+            legendItems.appendChild(item);
+        });
+
+        function highlightBlock(blockId) {
+            node.each(function(d) {
+                const circle = d3.select(this).select("circle");
+                if (d.id === blockId || d.id === "center") {
+                    circle.attr("opacity", 1).attr("stroke", "#fff").attr("stroke-width", 3);
+                } else {
+                    circle.attr("opacity", 0.3);
+                }
+            });
+        }
+
+        // Category filter
+        document.querySelectorAll(".filter-btn").forEach(btn => {
+            btn.addEventListener("click", function() {
+                document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
+                this.classList.add("active");
+                const category = this.dataset.cat;
+                
+                node.each(function(d) {
+                    const circle = d3.select(this).select("circle");
+                    if (category === "all" || d.category === category || d.id === "center") {
+                        circle.attr("opacity", d.id === "center" ? 1 : 0.85);
+                    } else {
+                        circle.attr("opacity", 0.2);
+                    }
+                });
+            });
+        });
+
+        // Keyboard shortcuts
+        document.addEventListener("keydown", (e) => {
+            if (e.key === " ") { e.preventDefault(); toggleLinks(); }
+            if (e.key === "r") resetZoom();
+            if (e.key === "Escape") hideTooltip();
+        });
+
+        // Window resize
+        window.addEventListener("resize", () => {
+            const newWidth = window.innerWidth;
+            const newHeight = window.innerHeight;
+            svg.attr("width", newWidth).attr("height", newHeight);
+            simulation.force("center", d3.forceCenter(newWidth / 2, newHeight / 2));
+            simulation.alpha(0.3).restart();
+        });
+    </script>
+</body>
+</html>
